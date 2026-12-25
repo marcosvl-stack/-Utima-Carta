@@ -483,7 +483,8 @@ setInterval(()=>{
   "scripts": { "start": "node server.js" },
   "dependencies": { "ws": "8.18.0" },
   "engines": { "node": ">=18" }
-}const http = require('http'), fs = require('fs'), path = require('path');
+}
+const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
 
 // entrega a página do jogo
