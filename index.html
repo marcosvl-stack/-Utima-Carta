@@ -167,7 +167,8 @@ body::after,.btn::after{animation:none}.btn::after{display:none}
 <div class="tela" id="modo" hidden><button class="op volta" data-acao="inicio">← Voltar</button><h2>Escolha o modo</h2><button class="btn" data-acao="robôs">Contra robôs</button><button class="btn" data-acao="amigos">Com amigos (mesmo aparelho)</button><button class="btn" data-acao="online">Online à distância</button></div>
 <div class="tela" id="online" hidden><button class="op volta" data-acao="inicio">← Voltar</button><h2>Jogar online</h2>
 <input type="text" id="nomeOn" maxlength="12" placeholder="Seu nome" aria-label="Seu nome"><input type="text" id="codigo" maxlength="8" placeholder="Código da sala" aria-label="Código da sala">
-<button class="btn" id="criar">Criar sala</button><button class="btn" id="entrar">Entrar na sala</button><p id="sala" style="text-align:center;white-space:pre-line" aria-live="polite"></p><button class="btn" id="iniciar" hidden>Começar partida</button></div>
+<button class="btn" id="criar">Criar sala</button><button class="btn" id="entrar">Entrar na sala</button><p id="sala" style="text-align:center;white-space:pre-line" aria-live="polite"></p></div>
+<div class="tela" id="lobby" hidden><button class="op volta" data-acao="inicio">← Sair</button><h2 id="tSala"></h2><div id="jogadores" style="display:contents"></div><div id="opSala" style="display:contents"></div><p id="avisoSala" aria-live="polite"></p><button class="btn" id="iniciar" hidden>Começar partida</button></div>
 <div class="tela" id="perso" hidden><h2>Personalizar</h2><div class="grupo"><div class="carta v"><b>7</b></div><div class="carta w"></div><div class="carta verso"></div></div>
 <div id="opcoes" style="display:contents"></div>
 <button class="op volta" data-acao="inicio">← Voltar</button></div>
@@ -176,7 +177,7 @@ body::after,.btn::after{animation:none}.btn::after{display:none}
 <div class="tela" id="passe" hidden><p>Passe o aparelho para</p><h1 id="quem"></h1><button class="btn" id="ver">Ver minhas cartas</button><button class="op" data-acao="sair">← Menu</button></div>
 <div class="tela" id="pergunta" hidden><h2 id="pt"></h2><p id="px" style="text-align:center;max-width:32ch"></p><button class="btn" id="sim">Sim, confirmar</button><button class="btn" id="nao">Cancelar</button></div>
 <div class="tela" id="alvos" hidden><button class="op volta" data-alvo="volta">← Voltar</button><h2 id="tAlvos">Trocar de mão com quem?</h2><div id="listaAlvos" style="display:contents"></div></div>
-<div class="tela" id="fim" hidden><h1 id="venceu"></h1><p id="subiu"></p><button class="btn" id="denovo">Jogar de novo</button><button class="op" data-acao="inicio">Menu inicial</button></div>
+<div class="tela" id="fim" hidden><h1 id="venceu"></h1><p id="subiu"></p><button class="btn" id="denovo">Jogar de novo</button><button class="btn" id="vsala" hidden>Voltar à sala</button><button class="op" data-acao="inicio">Menu inicial</button></div>
 <div class="tela" id="sair" hidden><button class="op volta" data-acao="ficar">← Voltar</button><h2>Jogo pausado</h2><button class="btn" data-acao="ficar">Continuar</button><button class="btn" data-acao="config">Configurações</button><button class="op" data-acao="abandonar">Sair para o menu (perde a partida)</button></div>
 <div class="tela" id="config" hidden><button class="op volta" data-acao="fechaConfig">← Voltar</button><h2>Configurações</h2><div id="opConfig" style="display:contents"></div></div>
 <script>
@@ -228,11 +229,11 @@ function opcoes(){
  $('ola').textContent=cfg.avatar+' Olá, '+cfg.nome+'! Nível '+nivel()+' · '+conta().v+' vitórias'
 }
 const confirma=(t,x)=>new Promise(r=>{$('pt').textContent=t;$('px').textContent=x;$('pergunta').hidden=false;const fecha=v=>{$('pergunta').hidden=true;r(v)};$('sim').onclick=()=>fecha(true);$('nao').onclick=()=>fecha(false)});
-function tela(id){for(const t of ['pergunta','contas','alvos','online','inicio','modo','config','prep','perso','ajuda','passe','cores','fim','sair'])$(t).hidden=t!==id}
+function tela(id){for(const t of ['pergunta','contas','alvos','lobby','online','inicio','modo','config','prep','perso','ajuda','passe','cores','fim','sair'])$(t).hidden=t!==id}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const {k,x,acao}=b.dataset;
  if(acao==='abandonar'){confirma('Sair da partida?','O jogo atual será perdido.').then(ok=>{if(ok){G=null;pausa=false;document.querySelectorAll('.voa').forEach(v=>v.remove());deixa();opcoes();tela('inicio')}});return}
- if(acao==='inicio'&&sala&&!$('online').hidden){confirma('Sair da sala?','Você vai se desconectar desta sala.').then(ok=>{if(ok){deixa();tela('inicio')}});return}
+ if(acao==='inicio'&&sala&&!($('online').hidden&&$('lobby').hidden)){confirma('Sair da sala?','Você vai se desconectar desta sala.').then(ok=>{if(ok){deixa();tela('inicio')}});return}
  if(acao==='contas'){painel();return}
  if(acao==='entrar'||acao==='criarConta'){acessa(acao==='criarConta');return}
  if(acao==='logout'){confirma('Sair da conta?','Você vai precisar da senha para entrar de novo.').then(ok=>{if(!ok)return;salva();logada=null;grava('ultima-sessao',{t:Date.now()});carrega();opcoes();painel()});return}
@@ -245,7 +246,7 @@ document.addEventListener('click',e=>{
  else if(acao==='fechaConfig')$('config').hidden=true;
  else if(acao==='sair'){pausa=true;$('sair').hidden=false}
  else if(acao==='ficar'){pausa=false;$('sair').hidden=true}
- else{if(acao==='inicio'){if(!$('sair').hidden||!$('fim').hidden){G=null;pausa=false;deixa();document.querySelectorAll('.voa').forEach(v=>v.remove())}if(!$('online').hidden)deixa();opcoes()}tela(acao)}
+ else{if(acao==='inicio'){if(!$('sair').hidden||!$('fim').hidden){G=null;pausa=false;deixa();document.querySelectorAll('.voa').forEach(v=>v.remove())}if(!$('online').hidden||!$('lobby').hidden)deixa();opcoes()}tela(acao)}
 });
 $('amigos').value=cfg.amigos;opcoes();if(!logada)painel();
 
@@ -261,7 +262,7 @@ function embaralha(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|
 function baralho(){const d=[];for(const c in CORES){d.push({c,v:0});for(const v of [1,2,3,4,5,6,7,8,9,'pula','inverte','mais2'])d.push({c,v},{c,v})}for(let i=0;i<4;i++)d.push({v:'coringa'},{v:'mais4'},{v:'troca'},{v:'sorte'});return embaralha(d)}
 
 const soma=c=>c.v==='mais2'||c.v==='mais4',humano=p=>G.local||p===G.eu||(G.online&&!G.fora[p]);
-function pode(c,p){if(G.acum)return soma(c);const m=G.maos[p];if(c.v==='mais4')return !m.some(x=>x.c===G.cor);return c.v==='coringa'||c.v==='troca'||c.v==='sorte'||c.c===G.cor||c.v===G.topo.v}
+function pode(c,p){if(G.acum)return G.regras?.rebate!=='não'&&soma(c);const m=G.maos[p];if(c.v==='mais4')return !m.some(x=>x.c===G.cor);return c.v==='coringa'||c.v==='troca'||c.v==='sorte'||c.c===G.cor||c.v===G.topo.v}
 const prox=(n=1)=>((G.vez+G.dir*n)%G.maos.length+G.maos.length)%G.maos.length;
 const lugar=p=>p===G.eu?$('mao'):document.querySelector(`[data-p="${p}"]`);
 
@@ -344,7 +345,7 @@ async function passa(n=1){
  const g=G;g.ocupado=true;g.relogio=false;if(g.local){await espera(900);if(G!==g)return}
  g.vez=prox(n);g.comprada=null;const p=g.vez;
  if(g.local&&(p!==g.eu||g.oculto)){g.oculto=true;desenha();$('quem').textContent=g.nomes[p];$('passe').hidden=false;await new Promise(r=>$('ver').onclick=r);if(G!==g)return;$('passe').hidden=true;g.eu=p;g.oculto=false}
- if(humano(p)){g.ocupado=false;g.disse=false;g.turno=(g.turno||0)+1;g.tempo=TEMPO;g.relogio=true;desenha();msg(g.acum?`Rebata com +2/+4 ou toque no monte e compre ${g.acum}`:g.local||g.online?'Vez de '+g.nomes[p]:'Sua vez');return}
+ if(humano(p)){g.ocupado=false;g.disse=false;g.turno=(g.turno||0)+1;g.tempo=g.regras?.tempo??20;g.relogio=g.tempo>0;desenha();msg(g.acum?`Rebata com +2/+4 ou toque no monte e compre ${g.acum}`:g.local||g.online?'Vez de '+g.nomes[p]:'Sua vez');return}
  desenha();msg('Vez de '+g.nomes[p]);await espera(1000);if(G!==g)return;
  let opc=g.maos[p].filter(c=>pode(c,p));
  if(!opc.length&&g.acum){const t=g.acum;g.acum=0;msg(g.nomes[p]+' comprou '+t);await compra(p,t);if(G===g)passa();return}
@@ -364,22 +365,27 @@ $('ultima').onclick=()=>{if(G.guest){manda({k:'uno'});G.disse=true;desenha()}els
 let sala,anfitriao=false,seq=0,eid=0,vistos={};
 const limpa=t=>String(t??'').replace(/[<>&"']/g,'').slice(0,12)||'Jogador';
 const av=a=>OPC.avatar[1].includes(a)?a:'🦊';
-const naSala=()=>sala?sala.peers().filter(x=>x.kind==='viewer'&&x.presence.nome).sort((a,b)=>b.sameTab-a.sameTab).map(x=>({peer:x.peer,nome:limpa(x.presence.nome),av:av(x.presence.av),host:x.presence.host===true,p:x.presence})):[];
+const naSala=()=>sala?sala.peers().filter(x=>x.kind==='viewer'&&x.presence.nome).sort((a,b)=>b.sameTab-a.sameTab).map(x=>({peer:x.peer,sameTab:x.sameTab,nome:limpa(x.presence.nome),av:av(x.presence.av),host:x.presence.host===true,p:x.presence})):[];
 const par=c=>[c.c||'',c.v];
 const carta=([c,v])=>({c:CORES[c]?c:undefined,v:typeof v==='number'?v:['pula','inverte','mais2','coringa','mais4','troca','sorte'].includes(v)?v:0});
 const manda=a=>{G.ocupado=true;sala.presence({a:{n:++seq,...a}});desenha()};
 function envia(){
  const g=G;if(!g||!g.online||g.guest||!sala||!g.topo)return;
- sala.presence(JSON.parse(JSON.stringify({e:{s:++eid,jogo:g.jogo,ids:g.ids,nomes:g.nomes,av:g.av,m:g.maos.map(m=>m.map(par)),t:par(g.topo),cor:g.cor,vez:g.vez,dir:g.dir,acum:g.acum,oc:g.ocupado,al:!!g.alerta,quem:g.quem,dis:!!g.disse,cp:g.comprada?g.maos[g.vez].indexOf(g.comprada):-1,msg:$('msg').textContent,gr:g.grito,fim:g.venceu,turno:g.turno,rel:!!g.relogio}}))).catch(()=>{})
+ sala.presence(JSON.parse(JSON.stringify({e:{s:++eid,jogo:g.jogo,ids:g.ids,nomes:g.nomes,av:g.av,m:g.maos.map(m=>m.map(par)),t:par(g.topo),cor:g.cor,vez:g.vez,dir:g.dir,acum:g.acum,oc:g.ocupado,al:!!g.alerta,quem:g.quem,dis:!!g.disse,cp:g.comprada?g.maos[g.vez].indexOf(g.comprada):-1,msg:$('msg').textContent,gr:g.grito,fim:g.venceu,turno:g.turno,rel:!!g.relogio,tempo:g.regras?.tempo,r:g.regras}}))).catch(()=>{})
+}
+function anima(g,antes,topoAntes){
+ if(!antes||antes.length!==g.maos.length)return;
+ if(topoAntes&&topoAntes!==par(g.topo).join()){const q=antes.findIndex((n,i)=>g.maos[i].length<n),de=lugar(q<0?g.eu:q);if(de){voa(de,$('topo'),g.topo);bip(520)}}
+ g.maos.forEach((m,i)=>{for(let k=0;k<Math.min(m.length-antes[i],4);k++)setTimeout(()=>{const para=G===g&&lugar(i);if(para){voa($('monte'),para);bip(300,.07)}},k*110)})
 }
 function recebe(e){
  const eu=sala.peers().find(x=>x.sameTab),i=eu?e.ids.indexOf(eu.peer):-1;if(i<0)return;
  let g=G;if(!g||g.jogo!==e.jogo){g=G={guest:true,online:true,jogo:e.jogo,fora:{}};tela()}
- const grito=g.grito?.[1],acabou=g.venceu!=null,maos=e.m.map(m=>m.map(carta));
+ const antes=g.maos?.map(m=>m.length),topoAntes=g.topo&&par(g.topo).join(),grito=g.grito?.[1],acabou=g.venceu!=null,maos=e.m.map(m=>m.map(carta));
  Object.assign(g,{eu:i,maos,topo:carta(e.t),cor:CORES[e.cor]?e.cor:'v',vez:+e.vez,dir:+e.dir,acum:+e.acum,ocupado:!!e.oc,alerta:e.al,quem:e.quem,disse:e.dis,nomes:e.nomes.map(limpa),av:e.av.map(av),grito:e.gr,venceu:e.fim});
- if(g.turno!==e.turno){g.turno=e.turno;g.tempo=TEMPO;$('cores').hidden=$('alvos').hidden=true}g.relogio=!!e.rel;
+ if(g.turno!==e.turno){g.turno=e.turno;g.tempo=+e.tempo||0;$('cores').hidden=$('alvos').hidden=true}g.relogio=!!e.rel;
  g.comprada=e.cp>=0?maos[g.vez][e.cp]:null;
- desenha();$('msg').textContent=String(e.msg);if(e.gr&&e.gr[1]!==grito)aviso(String(e.gr[0]));
+ g.regras=e.r||{};desenha();$('msg').textContent=String(e.msg);anima(g,antes,topoAntes);if(e.gr&&e.gr[1]!==grito)aviso(String(e.gr[0]));
  if(e.fim!=null&&!acabou)fim(+e.fim)
 }
 function acaoRemota(p,a){
@@ -390,19 +396,77 @@ function acaoRemota(p,a){
  if(a.k==='uno'&&((g.maos[p].length===2&&g.vez===p)||(g.alerta&&g.quem===p)))return uno(p);
  envia()
 }
-function atualiza(){
- if(!sala)return;const l=naSala(),dono=l.find(x=>x.host);
- $('sala').textContent=`Sala ${$('codigo').value}\n`+l.map(x=>x.av+' '+x.nome+(x.host?' (dono)':'')).join('\n')+(anfitriao?'':'\nAguardando o dono começar…');
+const REGRAS={tempo:['Segundos por jogada',[10,20,30,0]],cartas:['Cartas iniciais',[5,7,10]],rebate:['Rebater +2 e +4',['sim','não']],especiais:['Troca de mão e sorte',['sim','não']]};
+let regrasSala={tempo:20,cartas:7,rebate:'sim',especiais:'sim'},banidos=[],expulsos=[],passei=null,tinhaDono=false;
+let meuK;try{meuK=localStorage.getItem('ultima-id')}catch(e){}
+if(!meuK){meuK=Math.random().toString(36).slice(2,10);try{localStorage.setItem('ultima-id',meuK)}catch(e){}}
+const publica=()=>sala.presence({cfg:regrasSala,banidos,expulsos});
+const membros=()=>naSala().filter(x=>x.sameTab||!anfitriao||(!banidos.includes(x.p.k)&&!expulsos.includes(x.peer)));
+function sai(texto){deixa();tela('online');$('sala').textContent=texto}
+function voltaSala(){G=null;if(anfitriao)sala.presence({e:null});document.querySelectorAll('.voa').forEach(v=>v.remove());tela('lobby');atualiza()}
+function desenhaSala(l){
+ const regras=anfitriao?regrasSala:(l.find(x=>x.host)?.p.cfg||regrasSala);
+ $('tSala').textContent='Sala '+$('codigo').value;
+ const html=l.map(x=>`<div class="grupo"><b class="qt">${x.av} ${x.nome}${x.host?' 👑':''}${x.sameTab?' (você)':''}</b>${anfitriao&&!x.sameTab?`<button class="op" data-sala="expulsar:${x.peer}">Expulsar</button><button class="op" data-sala="banir:${x.peer}">Banir</button><button class="op" data-sala="passar:${x.peer}">Tornar anfitrião</button>`:''}</div>`).join('');
+ const ops=Object.entries(REGRAS).map(([k,[t,v]])=>`<div class="grupo"><span>${t}</span>${v.map(x=>`<button class="op${regras[k]===x?' on':''}" data-sala="${k}:${x}"${anfitriao?'':' disabled'}>${x===0?'sem limite':x}</button>`).join('')}</div>`).join('');
+ if($('jogadores').dataset.h!==html)$('jogadores').innerHTML=$('jogadores').dataset.h=html;
+ if($('opSala').dataset.h!==ops)$('opSala').innerHTML=$('opSala').dataset.h=ops;
  $('iniciar').hidden=!anfitriao||l.length<2;
- if(anfitriao){
-  const g=G;if(!g||!g.online)return;
-  g.ids.forEach((id,i)=>{if(!i)return;const x=l.find(y=>y.peer===id);
-   if(!x){if(!g.fora[i]){g.fora[i]=true;msg(g.nomes[i]+' saiu; um robô assumiu');if(g.vez===i&&!g.ocupado)passa(0)}return}
-   const a=x.p.a;if(a&&a.n!==vistos[id]){vistos[id]=a.n;acaoRemota(i,a)}})
- }else if(dono?.p.e){if(dono.p.e.s!==eid){eid=dono.p.e.s;recebe(dono.p.e)}}
- else if(!dono&&G?.guest){deixa();tela('online');$('sala').textContent='O dono saiu da sala.'}
+ $('avisoSala').textContent=!anfitriao?'Aguardando o anfitrião começar…':l.length<2?'Aguardando mais jogadores…':l.length>8?'Só os 8 primeiros entram na partida.':''
 }
-function deixa(){if(sala)sala.leave();sala=null;G=null;anfitriao=false;eid=0;$('iniciar').hidden=true;$('sala').textContent=''}
+$('lobby').onclick=e=>{
+ const d=e.target.closest('button')?.dataset.sala;if(!d||!anfitriao||!sala)return;
+ const [k,v]=d.split(':');
+ if(REGRAS[k]){regrasSala[k]=REGRAS[k][1].find(x=>String(x)===v);publica();return atualiza()}
+ const x=membros().find(y=>y.peer===v);if(!x)return;
+ const t={expulsar:'Expulsar',banir:'Banir',passar:'Passar o anfitrião para'}[k];
+ confirma(t+' '+x.nome+'?',k==='banir'?'Esse aparelho não poderá voltar a esta sala.':'Confirme para continuar.').then(ok=>{
+  if(!ok||!sala||!anfitriao)return;
+  if(k==='expulsar')expulsos.push(v);
+  if(k==='banir')banidos.push(x.p.k);
+  if(k==='passar'){anfitriao=false;passei=v;sala.presence({host:false,passa:v,cfg:regrasSala,banidos,expulsos,e:null})}else publica();
+  atualiza()
+ })
+};
+$('vsala').onclick=voltaSala;
+function tiraJogador(g,i){
+ g.deck.push(...g.maos[i]);embaralha(g.deck);
+ const nome=g.nomes[i],daVez=g.vez===i;
+ for(const a of [g.maos,g.nomes,g.av,g.ids])a.splice(i,1);
+ if(i<g.vez)g.vez--;
+ g.alerta=false;g.vezAnt=-1;
+ if(daVez){g.comprada=null;g.vez=((g.dir>0?i-1:i)+g.maos.length)%g.maos.length;passa(1)}
+ msg(nome+' saiu da partida');desenha()
+}
+function atualiza(){
+ if(!sala)return;const l=membros(),eu=l.find(x=>x.sameTab),dono=l.find(x=>x.host&&!x.sameTab);
+ if(!eu)return;
+ if(anfitriao){
+  if(passei&&l.some(x=>x.peer===passei&&x.host)){passei=null}
+  const g=G;
+  if(g&&g.online){
+   const fora=g.ids.findIndex((id,i)=>i&&!l.some(y=>y.peer===id));
+   if(fora>0){
+    if(g.ids.filter(id=>l.some(y=>y.peer===id)).length<2){voltaSala();$('avisoSala').textContent='Só sobrou você. A partida acabou.';return}
+    if(g.ocupado||g.venceu!=null){if(g.venceu==null)setTimeout(atualiza,500)}else{tiraJogador(g,fora);return atualiza()}
+   }
+   g.ids.forEach((id,i)=>{if(!i)return;const x=l.find(y=>y.peer===id),a=x?.p.a;if(a&&a.n!==vistos[id]){vistos[id]=a.n;acaoRemota(i,a)}})
+  }
+ }else{
+  if(passei){if(dono?.peer===passei){passei=null;sala.presence({passa:null})}}
+  const herdou=l.find(x=>!x.sameTab&&x.p.passa===eu.peer&&!x.host);
+  if(herdou&&!passei){anfitriao=true;regrasSala={...regrasSala,...herdou.p.cfg};banidos=herdou.p.banidos||[];expulsos=herdou.p.expulsos||[];G=null;sala.presence({host:true,passa:null,cfg:regrasSala,banidos,expulsos,e:null});tela('lobby');return atualiza()}
+  if(dono){
+   tinhaDono=true;
+   if(dono.p.banidos?.includes(meuK))return sai('Você foi banido desta sala.');
+   if(dono.p.expulsos?.includes(eu.peer))return sai('Você foi expulso da sala.');
+   if(dono.p.e){if(dono.p.e.ids.includes(eu.peer)&&dono.p.e.s!==eid){eid=dono.p.e.s;recebe(dono.p.e)}}
+   else if(G?.guest){G=null;tela('lobby')}
+  }else if(tinhaDono&&!l.some(x=>x.p.passa))return sai('O anfitrião saiu da sala.');
+ }
+ if(!$('lobby').hidden)desenhaSala(membros())
+}
+function deixa(){if(sala)sala.leave();sala=null;G=null;anfitriao=false;eid=0;passei=null;tinhaDono=false;banidos=[];expulsos=[];$('iniciar').hidden=true;$('sala').textContent=''}
 // conexão com o server.js
 const salaWS={join:nome=>new Promise((ok,erro)=>{
  const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?sala='+encodeURIComponent(nome));
@@ -424,25 +488,29 @@ async function conecta(dono){
   deixa();sala=await room.join('uc-'+cod.toLowerCase());$('codigo').value=cod;
   if(dono){aviso_('Verificando o código…');await dorme(1500);if(naSala().some(x=>x.host&&!x.sameTab)){deixa();return aviso_('Já existe uma sala com esse código. Escolha outro.')}}
   anfitriao=dono;
-  await sala.presence({nome:cfg.nome||'Jogador',av:cfg.avatar,host:dono});
+  await sala.presence({nome:cfg.nome||'Jogador',av:cfg.avatar,host:dono,k:meuK});
+  if(dono)publica();tela('lobby');
   sala.onPeers(atualiza,()=>aviso_('Conexão perdida.'));atualiza()
  }catch(err){aviso_('Não foi possível conectar. Tente de novo.')}
 }
+window.addEventListener?.('pagehide',()=>{if(sala){deixa();tela('online');$('sala').textContent='Você saiu da sala.'}});
 $('criar').onclick=()=>conecta(true);$('entrar').onclick=()=>conecta(false);
 $('iniciar').onclick=()=>{cfg.modo='online';novo()};
 
 async function novo(){
  if(cfg.modo!=='online')cfg.nome=$('nome').value.replace(/[<>&]/g,'').trim();cfg.amigos=$('amigos').value.replace(/[<>&]/g,'');salva();
  pausa=false;tela();
- const on=cfg.modo==='online',lista=on?naSala().slice(0,8):[];if(on&&lista.length<2)return;
+ const on=cfg.modo==='online',lista=on?membros().slice(0,8):[];if(on&&lista.length<2)return;
  const n=on?lista.length:cfg.bots+1,local=cfg.modo==='amigos',am=cfg.amigos.split(',').map(s=>s.trim()),g=G={local,eu:0,oculto:local,acum:0,deck:baralho(),lixo:[],maos:Array.from({length:n},()=>[]),vez:0,dir:1,ocupado:true,nomes:local?[cfg.nome||'Jogador 1',...[0,1,2,3,4,5,6].map(i=>am[i]||'Jogador '+(i+2))]:[cfg.nome||'Você','Bia','Caio','Duda','Edu','Fabi','Gui','Hugo'],av:[cfg.avatar,'🐯','🐨','🦉','🐻','🐰','🐮','🐷']};
  g.topo=g.deck.splice(g.deck.findIndex(c=>typeof c.v==='number'),1)[0];g.cor=g.topo.c;
+ g.regras=on?{...regrasSala}:{tempo:20,cartas:7};if(g.regras.especiais==='não')g.deck=g.deck.filter(c=>c.v!=='troca'&&c.v!=='sorte');
  g.fora={};if(on)Object.assign(g,{online:true,jogo:Date.now(),ids:lista.map(x=>x.peer),nomes:lista.map(x=>x.nome),av:lista.map(x=>x.av)});
  desenha();msg('Distribuindo...');
- for(let i=0;i<7*n;i++){const p=i%n,c=g.deck.pop();bip(350,.05);const v=voa($('monte'),lugar(p));await espera(70);v.then(()=>{if(G===g){g.maos[p].push(c);desenha()}})}
+ for(let i=0;i<g.regras.cartas*n;i++){const p=i%n,c=g.deck.pop();bip(350,.05);const v=voa($('monte'),lugar(p));await espera(70);v.then(()=>{if(G===g){g.maos[p].push(c);desenha()}})}
  await espera(450);if(G!==g)return;g.vez=n-1;passa()
 }
 function fim(p){
+ $('vsala').hidden=!(G.online&&!G.guest);
  G.venceu=p;envia();$('denovo').hidden=!!G.guest;
  const antes=nivel();conta().j++;if(p===(G.local?0:G.eu))conta().v++;salva();opcoes();
  $('subiu').textContent=nivel()>antes?'Você subiu para o nível '+nivel()+'! Novos visuais liberados.':'';
