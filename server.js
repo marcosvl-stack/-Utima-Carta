@@ -31,23 +31,23 @@ wss.on('connection', (ws, req) => {
   };
   avisa(ws);
 
+  ws.visto = Date.now();
   ws.on('message', dados => {
+    ws.visto = Date.now();
+    const texto = String(dados);
+    if (texto === '.') return;                    // sinal de "ainda estou aqui"
+    if (texto === 'x') return ws.terminate();     // saiu: some na hora
     try { Object.assign(ws.presence, JSON.parse(dados)); avisa(); } catch (e) {}
   });
-  ws.on('pong', () => { ws.falhas = 0; });
   ws.on('close', () => {
     sala.delete(ws);
     if (sala.size) avisa(); else salas.delete(nome);
   });
 });
 
-// remove em cerca de 10 segundos quem caiu sem avisar
+// remove em poucos segundos quem caiu sem avisar
 setInterval(() => {
-  for (const ws of wss.clients) {
-    if (ws.falhas >= 2) { ws.terminate(); continue; }
-    ws.falhas = (ws.falhas || 0) + 1;
-    ws.ping();
-  }
-}, 4000);
+  for (const ws of wss.clients) if (Date.now() - ws.visto > 6000) ws.terminate();
+}, 1000);
 
 server.listen(process.env.PORT || 3000, () => console.log('Jogo no ar'));
