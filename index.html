@@ -130,11 +130,15 @@ body::after,.btn::after{animation:none}.btn::after{display:none}
 #centro{flex:1 0 auto;padding:10px 0}
 #relogio{font-weight:900;font-size:22px;background:#fff;color:#1c1440;border-radius:99px;padding:2px 16px;font-variant-numeric:tabular-nums}
 #relogio.fim-tempo{background:#c4233b;color:#fff}
+#topo-barra{justify-content:space-between}
+.linha{display:flex;align-items:center;gap:6px;width:min(360px,100%);flex:none;background:#0003;border-radius:99px;padding:4px 6px 4px 14px;min-height:52px}
+.linha b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linha .op{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px}
 </style>
 </head>
 <body>
 <div id="jogo">
-<div id="topo-barra"><button class="op" data-acao="sair">← Menu</button></div>
+<div id="topo-barra"><button class="op" data-acao="sair">← Menu</button><button class="op" id="bSala" hidden>⚙️ Sala</button></div>
 <div id="bots"></div>
 <div id="centro">
 <div id="pilhas"><button id="monte" class="carta verso" aria-label="Comprar carta"></button><div id="topo"></div></div>
@@ -168,6 +172,7 @@ body::after,.btn::after{animation:none}.btn::after{display:none}
 <div class="tela" id="online" hidden><button class="op volta" data-acao="inicio">← Voltar</button><h2>Jogar online</h2>
 <input type="text" id="nomeOn" maxlength="12" placeholder="Seu nome" aria-label="Seu nome"><input type="text" id="codigo" maxlength="8" placeholder="Código da sala" aria-label="Código da sala">
 <button class="btn" id="criar">Criar sala</button><button class="btn" id="entrar">Entrar na sala</button><p id="sala" style="text-align:center;white-space:pre-line" aria-live="polite"></p></div>
+<div class="tela" id="menuSala" hidden><button class="op volta" id="fSala">← Voltar</button><h2>Sala</h2><div id="jogJ" style="display:contents"></div><div id="opJ" style="display:contents"></div></div>
 <div class="tela" id="lobby" hidden><button class="op volta" data-acao="inicio">← Sair</button><h2 id="tSala"></h2><div id="jogadores" style="display:contents"></div><div id="opSala" style="display:contents"></div><p id="avisoSala" aria-live="polite"></p><button class="btn" id="iniciar" hidden>Começar partida</button></div>
 <div class="tela" id="perso" hidden><h2>Personalizar</h2><div class="grupo"><div class="carta v"><b>7</b></div><div class="carta w"></div><div class="carta verso"></div></div>
 <div id="opcoes" style="display:contents"></div>
@@ -229,7 +234,7 @@ function opcoes(){
  $('ola').textContent=cfg.avatar+' Olá, '+cfg.nome+'! Nível '+nivel()+' · '+conta().v+' vitórias'
 }
 const confirma=(t,x)=>new Promise(r=>{$('pt').textContent=t;$('px').textContent=x;$('pergunta').hidden=false;const fecha=v=>{$('pergunta').hidden=true;r(v)};$('sim').onclick=()=>fecha(true);$('nao').onclick=()=>fecha(false)});
-function tela(id){for(const t of ['pergunta','contas','alvos','lobby','online','inicio','modo','config','prep','perso','ajuda','passe','cores','fim','sair'])$(t).hidden=t!==id}
+function tela(id){for(const t of ['pergunta','contas','alvos','menuSala','lobby','online','inicio','modo','config','prep','perso','ajuda','passe','cores','fim','sair'])$(t).hidden=t!==id}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const {k,x,acao}=b.dataset;
  if(acao==='abandonar'){confirma('Sair da partida?','O jogo atual será perdido.').then(ok=>{if(ok){G=null;pausa=false;document.querySelectorAll('.voa').forEach(v=>v.remove());deixa();opcoes();tela('inicio')}});return}
@@ -270,6 +275,7 @@ function desenha(){
  const g=G;
  const sb=$('bots').scrollLeft;$('bots').innerHTML=g.maos.map((m,i)=>i===g.eu?'':`<div data-p="${i}" class="bot${g.vez===i?' vez':''}"><i>${g.av[i]}</i>${g.nomes[i]}<br><b class="qt">🃏 ${m.length} carta${m.length===1?'':'s'}</b></div>`).join('');
  $('bots').scrollLeft=g.vez===g.vezAnt?sb:0;g.vezAnt=g.vez;
+ $('bSala').hidden=!g.online;
  $('topo').className=classe(g.topo);$('topo').innerHTML=miolo(g.topo);
  $('cor').className=$('centro').className=g.cor;$('cor').textContent='COR: '+String(CORES[g.cor]).toUpperCase();$('sentido').textContent=g.dir>0?'↻':'↺';
  $('eu').classList.toggle('vez',g.vez===g.eu);
@@ -404,20 +410,34 @@ const publica=()=>sala.presence({cfg:regrasSala,banidos,expulsos});
 const membros=()=>naSala().filter(x=>x.sameTab||!anfitriao||(!banidos.includes(x.p.k)&&!expulsos.includes(x.peer)));
 function sai(texto){deixa();tela('online');$('sala').textContent=texto}
 function voltaSala(){G=null;if(anfitriao)sala.presence({e:null});document.querySelectorAll('.voa').forEach(v=>v.remove());tela('lobby');atualiza()}
-function desenhaSala(l){
- const regras=anfitriao?regrasSala:(l.find(x=>x.host)?.p.cfg||regrasSala);
+function desenhaSala(l,emJogo){
+ const host=l.find(x=>x.host),regras=anfitriao?regrasSala:((emJogo?G?.regras:host?.p.cfg)||regrasSala);
+ const bt=(a,id,i,t)=>`<button class="op" data-sala="${a}:${id}" title="${t}" aria-label="${t}">${i}</button>`;
+ const html=l.map(x=>`<div class="linha"><b>${x.av} ${x.nome}${x.host?' 👑':''}${x.sameTab?' (você)':''}</b>${anfitriao&&!x.sameTab?bt('expulsar',x.peer,'🚪','Expulsar')+bt('banir',x.peer,'🚫','Banir')+(emJogo?'':bt('passar',x.peer,'👑','Tornar anfitrião')):''}</div>`).join('')+(anfitriao&&l.length>1?`<small>🚪 expulsar · 🚫 banir${emJogo?'':' · 👑 passar o anfitrião'}</small>`:'');
+ const ops=Object.entries(REGRAS).filter(([k])=>!emJogo||k!=='cartas').map(([k,[t,v]])=>`<div class="grupo"><span>${t}</span>${v.map(x=>`<button class="op${regras[k]===x?' on':''}" data-sala="${k}:${x}"${anfitriao?'':' disabled'}>${x===0?'sem limite':x}</button>`).join('')}</div>`).join('');
+ const [cj,co]=emJogo?['jogJ','opJ']:['jogadores','opSala'];
+ if($(cj).dataset.h!==html)$(cj).innerHTML=$(cj).dataset.h=html;
+ if($(co).dataset.h!==ops)$(co).innerHTML=$(co).dataset.h=ops;
+ if(emJogo)return;
  $('tSala').textContent='Sala '+$('codigo').value;
- const html=l.map(x=>`<div class="grupo"><b class="qt">${x.av} ${x.nome}${x.host?' 👑':''}${x.sameTab?' (você)':''}</b>${anfitriao&&!x.sameTab?`<button class="op" data-sala="expulsar:${x.peer}">Expulsar</button><button class="op" data-sala="banir:${x.peer}">Banir</button><button class="op" data-sala="passar:${x.peer}">Tornar anfitrião</button>`:''}</div>`).join('');
- const ops=Object.entries(REGRAS).map(([k,[t,v]])=>`<div class="grupo"><span>${t}</span>${v.map(x=>`<button class="op${regras[k]===x?' on':''}" data-sala="${k}:${x}"${anfitriao?'':' disabled'}>${x===0?'sem limite':x}</button>`).join('')}</div>`).join('');
- if($('jogadores').dataset.h!==html)$('jogadores').innerHTML=$('jogadores').dataset.h=html;
- if($('opSala').dataset.h!==ops)$('opSala').innerHTML=$('opSala').dataset.h=ops;
  $('iniciar').hidden=!anfitriao||l.length<2;
  $('avisoSala').textContent=!anfitriao?'Aguardando o anfitrião começar…':l.length<2?'Aguardando mais jogadores…':l.length>8?'Só os 8 primeiros entram na partida.':''
 }
+// mudanças feitas durante a partida
+function aplicaRegras(){
+ const g=G;if(!g?.online||g.guest)return;
+ const tinha=g.regras.especiais;g.regras={...regrasSala,cartas:g.regras.cartas};
+ const especial=c=>c.v==='troca'||c.v==='sorte';
+ if(tinha!==g.regras.especiais){if(g.regras.especiais==='não')g.deck=g.deck.filter(c=>!especial(c));else{for(let i=0;i<4;i++)g.deck.push({v:'troca'},{v:'sorte'});embaralha(g.deck)}}
+ if(!g.regras.tempo)g.relogio=false;
+ desenha()
+}
+$('bSala').onclick=()=>{$('menuSala').hidden=false;desenhaSala(membros(),true)};
+$('fSala').onclick=()=>{$('menuSala').hidden=true};
 $('lobby').onclick=e=>{
  const d=e.target.closest('button')?.dataset.sala;if(!d||!anfitriao||!sala)return;
  const [k,v]=d.split(':');
- if(REGRAS[k]){regrasSala[k]=REGRAS[k][1].find(x=>String(x)===v);publica();return atualiza()}
+ if(REGRAS[k]){regrasSala[k]=REGRAS[k][1].find(x=>String(x)===v);publica();aplicaRegras();return atualiza()}
  const x=membros().find(y=>y.peer===v);if(!x)return;
  const t={expulsar:'Expulsar',banir:'Banir',passar:'Passar o anfitrião para'}[k];
  confirma(t+' '+x.nome+'?',k==='banir'?'Esse aparelho não poderá voltar a esta sala.':'Confirme para continuar.').then(ok=>{
@@ -428,6 +448,7 @@ $('lobby').onclick=e=>{
   atualiza()
  })
 };
+$('menuSala').onclick=$('lobby').onclick;
 $('vsala').onclick=voltaSala;
 function tiraJogador(g,i){
  g.deck.push(...g.maos[i]);embaralha(g.deck);
@@ -464,7 +485,8 @@ function atualiza(){
    else if(G?.guest){G=null;tela('lobby')}
   }else if(tinhaDono&&!l.some(x=>x.p.passa))return sai('O anfitrião saiu da sala.');
  }
- if(!$('lobby').hidden)desenhaSala(membros())
+ if(!$('lobby').hidden)desenhaSala(membros());
+ if(!$('menuSala').hidden)desenhaSala(membros(),true)
 }
 function deixa(){if(sala)sala.leave();sala=null;G=null;anfitriao=false;eid=0;passei=null;tinhaDono=false;banidos=[];expulsos=[];$('iniciar').hidden=true;$('sala').textContent=''}
 // conexão com o server.js
@@ -510,6 +532,7 @@ async function novo(){
  await espera(450);if(G!==g)return;g.vez=n-1;passa()
 }
 function fim(p){
+ $('menuSala').hidden=true;
  $('vsala').hidden=!(G.online&&!G.guest);
  G.venceu=p;envia();$('denovo').hidden=!!G.guest;
  const antes=nivel();conta().j++;if(p===(G.local?0:G.eu))conta().v++;salva();opcoes();
