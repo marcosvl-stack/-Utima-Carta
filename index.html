@@ -275,7 +275,7 @@ function desenha(){
  const g=G;
  const sb=$('bots').scrollLeft;$('bots').innerHTML=g.maos.map((m,i)=>i===g.eu?'':`<div data-p="${i}" class="bot${g.vez===i?' vez':''}"><i>${g.av[i]}</i>${g.nomes[i]}<br><b class="qt">🃏 ${m.length} carta${m.length===1?'':'s'}</b></div>`).join('');
  $('bots').scrollLeft=g.vez===g.vezAnt?sb:0;g.vezAnt=g.vez;
- $('bSala').hidden=!g.online;
+ $('bSala').hidden=!(g.online&&!g.guest);
  $('topo').className=classe(g.topo);$('topo').innerHTML=miolo(g.topo);
  $('cor').className=$('centro').className=g.cor;$('cor').textContent='COR: '+String(CORES[g.cor]).toUpperCase();$('sentido').textContent=g.dir>0?'↻':'↺';
  $('eu').classList.toggle('vez',g.vez===g.eu);
@@ -417,7 +417,8 @@ function desenhaSala(l,emJogo){
  const ops=Object.entries(REGRAS).filter(([k])=>!emJogo||k!=='cartas').map(([k,[t,v]])=>`<div class="grupo"><span>${t}</span>${v.map(x=>`<button class="op${regras[k]===x?' on':''}" data-sala="${k}:${x}"${anfitriao?'':' disabled'}>${x===0?'sem limite':x}</button>`).join('')}</div>`).join('');
  const [cj,co]=emJogo?['jogJ','opJ']:['jogadores','opSala'];
  if($(cj).dataset.h!==html)$(cj).innerHTML=$(cj).dataset.h=html;
- if($(co).dataset.h!==ops)$(co).innerHTML=$(co).dataset.h=ops;
+ const tudo=anfitriao?ops+(emJogo?'<button class="btn" data-sala="encerrar">Encerrar partida</button>':''):'';
+ if($(co).dataset.h!==tudo)$(co).innerHTML=$(co).dataset.h=tudo;
  if(emJogo)return;
  $('tSala').textContent='Sala '+$('codigo').value;
  $('iniciar').hidden=!anfitriao||l.length<2;
@@ -436,6 +437,7 @@ $('bSala').onclick=()=>{$('menuSala').hidden=false;desenhaSala(membros(),true)};
 $('fSala').onclick=()=>{$('menuSala').hidden=true};
 $('lobby').onclick=e=>{
  const d=e.target.closest('button')?.dataset.sala;if(!d||!anfitriao||!sala)return;
+ if(d==='encerrar'){confirma('Encerrar a partida?','Todos voltam para a sala e ninguém ganha.').then(ok=>{if(ok&&anfitriao&&G?.online)voltaSala()});return}
  const [k,v]=d.split(':');
  if(REGRAS[k]){regrasSala[k]=REGRAS[k][1].find(x=>String(x)===v);publica();aplicaRegras();return atualiza()}
  const x=membros().find(y=>y.peer===v);if(!x)return;
@@ -488,16 +490,17 @@ function atualiza(){
  if(!$('lobby').hidden)desenhaSala(membros());
  if(!$('menuSala').hidden)desenhaSala(membros(),true)
 }
-function deixa(){if(sala)sala.leave();sala=null;G=null;anfitriao=false;eid=0;passei=null;tinhaDono=false;banidos=[];expulsos=[];$('iniciar').hidden=true;$('sala').textContent=''}
+function deixa(){$('codigo').value='';if(sala)sala.leave();sala=null;G=null;anfitriao=false;eid=0;passei=null;tinhaDono=false;banidos=[];expulsos=[];$('iniciar').hidden=true;$('sala').textContent=''}
 // conexão com o server.js
 const salaWS={join:nome=>new Promise((ok,erro)=>{
  const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?sala='+encodeURIComponent(nome));
  let lista=[],eu,ouvinte,caiu;
  const s={peers:()=>lista.map(p=>({peer:p.id,sameTab:p.id===eu,kind:'viewer',presence:p.presence})),
   presence:o=>{if(ws.readyState===1)ws.send(JSON.stringify(o));return Promise.resolve()},
-  onPeers:(f,e)=>{ouvinte=f;caiu=e},leave:()=>{caiu=null;ws.close()}};
+  onPeers:(f,e)=>{ouvinte=f;caiu=e},leave:()=>{caiu=null;if(ws.readyState===1)ws.send('x');ws.close()}};
+ const pulso=setInterval(()=>{if(ws.readyState===1)ws.send('.')},2000);
  ws.onmessage=m=>{const d=JSON.parse(m.data);lista=d.peers;if(d.eu){eu=d.eu;ok(s)}ouvinte?.()};
- ws.onerror=erro;ws.onclose=e=>{erro(e);caiu?.()}})};
+ ws.onerror=erro;ws.onclose=e=>{clearInterval(pulso);erro(e);caiu?.()}})};
 async function conecta(dono){
  const aviso_=t=>$('sala').textContent=t;
  cfg.nome=$('nomeOn').value.replace(/[<>&]/g,'').trim();salva();
@@ -509,10 +512,11 @@ async function conecta(dono){
   if(!room)return aviso_('O online só funciona pelo link do jogo, com você conectado à sua conta.');
   deixa();sala=await room.join('uc-'+cod.toLowerCase());$('codigo').value=cod;
   if(dono){aviso_('Verificando o código…');await dorme(1500);if(naSala().some(x=>x.host&&!x.sameTab)){deixa();return aviso_('Já existe uma sala com esse código. Escolha outro.')}}
+  else{aviso_('Procurando a sala…');await dorme(2000);if(!naSala().some(x=>x.host)){deixa();return aviso_('Essa sala não existe.')}}
   anfitriao=dono;
   await sala.presence({nome:cfg.nome||'Jogador',av:cfg.avatar,host:dono,k:meuK});
   if(dono)publica();tela('lobby');
-  sala.onPeers(atualiza,()=>aviso_('Conexão perdida.'));atualiza()
+  sala.onPeers(atualiza,()=>sai('Conexão perdida. Entre na sala de novo.'));atualiza()
  }catch(err){aviso_('Não foi possível conectar. Tente de novo.')}
 }
 window.addEventListener?.('pagehide',()=>{if(sala){deixa();tela('online');$('sala').textContent='Você saiu da sala.'}});
